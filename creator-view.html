@@ -6,15 +6,15 @@
 <script>
 const $=id=>document.getElementById(id),app=$('app'),dlg=$('modal'),tools=$('tools'),esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 let state,market='US',selected='',range=7,preview=false,timer
-const zone=()=>market=='UK'?'Europe/London':'America/Los_Angeles',num=x=>x==null?'—':x.toLocaleString('en-US'),date=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:zone(),dateStyle:'short',timeStyle:'short'}).format(t),ago=(d,n)=>new Date(Date.parse(d)-86400000*n).toISOString().slice(0,10)
+const zone=()=>market=='UK'?'Europe/London':market=='DE'?'Europe/Berlin':'America/Los_Angeles',num=x=>x==null?'—':x.toLocaleString('en-US'),date=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:zone(),dateStyle:'short',timeStyle:'short'}).format(t),ago=(d,n)=>new Date(Date.parse(d)-86400000*n).toISOString().slice(0,10)
 const sums=vs=>vs.reduce((r,v)=>[r[0]+(v.view_count||0),r[1]+(v.like_count||0)+(v.comment_count||0)+(v.share_count||0)],[0,0]),rate=vs=>{const [n,s]=sums(vs);return n?(100*s/n).toFixed(2)+'%':'—'}
 const cards=items=>'<div class="cards">'+items.map(([k,v])=>'<article><small>'+k+'</small><b>'+num(v)+'</b></article>').join('')+'</div>'
 const table=(headers,rows)=>'<div class="scroll"><table><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>'
 const tr=arr=>'<tr>'+arr.map(x=>'<td>'+x+'</td>').join('')+'</tr>'
 function render(){
- const list=state.accounts.filter(a=>a.market===market),a=list.find(x=>x.uid===selected),d=state.reports[market].date
+ const list=state.accounts.filter(a=>a.market===market),a=list.find(x=>x.uid===selected),d=state.reports[market]?.date||ago(date(state.time||Date.now()).slice(0,10),1)
  tools.innerHTML='<span class="tag">只读 · 更新于 '+date(state.time)+'</span>'
- const options='<select onchange="market=this.value;selected=\'\';render()"><option value="US">美国 · 太平洋时间</option><option value="UK" '+(market=='UK'?'selected':'')+'>英国 · 伦敦时间</option></select>'
+ const options='<select onchange="market=this.value;selected=\'\';render()"><option value="US">美国 · 太平洋时间</option><option value="UK" '+(market=='UK'?'selected':'')+'>英国 · 伦敦时间</option><option value="DE" '+(market=='DE'?'selected':'')+'>德国 · 柏林时间</option></select>'
  if(a){
  const u=a.profile||{},days=Array.from({length:range},(_,i)=>ago(d,range-1-i)),max=Math.max(1,...days.map(x=>a.counts[x]||0))
  app.innerHTML='<button class="link" onclick="selected=\'\';render()">← 账号总览</button><div class="row"><h1>'+esc(a.alias)+'</h1>'+options+'</div><small>'+esc(u.display_name)+' · '+(a.last?'更新于 '+date(a.last):'尚未同步')+' '+esc(a.error)+'</small>'+cards([['昨日发布',a.counts[d]],['粉丝',u.follower_count],['累计获赞',u.likes_count],['公开视频',u.video_count]])+'<section><div class="row"><h2>每日公开发布数</h2><button onclick="range=range==7?30:7;render()">切换至近 '+(range==7?30:7)+' 天</button></div><div class="chart">'+days.map(x=>'<div class="col">'+num(a.counts[x])+'<i style="height:'+((a.counts[x]||0)*105/max+1)+'px"></i>'+x.slice(5)+'</div>').join('')+'</div><small>— 表示尚无数据。统计截至昨日。</small></section><section><h2>近期公开视频 · '+a.videos.length+' 条</h2>'+table(['标题','当地发布时间','播放','赞','评论','分享','互动率'],a.videos.map(v=>tr(['<a '+(/^https:\/\/([\w-]+\.)*tiktok\.com\//i.test(v.share_url)?'target="_blank" rel="noreferrer" href="'+esc(v.share_url)+'"':'')+'>'+esc(v.title||v.id)+'</a>',date(v.create_time*1000),...[v.view_count,v.like_count,v.comment_count,v.share_count].map(num),rate([v])])))+'</section>';return
@@ -32,7 +32,7 @@ async function load(){
  const raw=decode((await response.text()).trim())
  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},key,raw.slice(12))
  state=JSON.parse(new TextDecoder().decode(plain));preview=true
- if(!state.accounts.some(a=>a.market=='US'))market='UK'
+ market=state.accounts[0]?.market||'US'
  render()
 }
 app.textContent='正在读取只读看板…'
