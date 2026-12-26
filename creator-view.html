@@ -30,7 +30,7 @@ async function load(){
  let plain
  for(let n=0;n<3;n++){
   app.textContent=n?'连接较慢，正在重试（'+n+'/2）…':'正在读取只读看板…'
-  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),9000)
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),[12000,35000,60000][n])
   try{
    const response=await fetch('./creator-data.txt'+(n?'?retry='+Date.now():''),{cache:'no-store',credentials:'omit',signal:ctrl.signal})
    if(!response.ok)throw Error()
